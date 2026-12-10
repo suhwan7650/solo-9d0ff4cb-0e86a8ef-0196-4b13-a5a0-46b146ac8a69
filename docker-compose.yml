@@ -22,10 +22,13 @@ services:
       start_period: 10s
     restart: unless-stopped
 
-  # Optional one-shot equivalence check: docker compose --profile verify run --rm verify
+  # Optional one-shot equivalence checks:
+  #   docker compose --profile verify run --rm verify
+  # Runs the read-line (133 vectors) and defect-UART (173 vectors)
+  # Verilog<->Python beat-equivalence suites.
   verify:
     build: .
     profiles: ["verify"]
-    command: ["python3", "tests/verify_equiv.py"]
+    command: ["sh", "-c", "python3 tests/verify_equiv.py && python3 tests/verify_defect_equiv.py"]
     environment:
       READ_LINE_ENGINE: "verilog"

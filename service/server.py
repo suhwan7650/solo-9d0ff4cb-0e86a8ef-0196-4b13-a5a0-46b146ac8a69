@@ -20,9 +20,14 @@ from urllib.parse import urlparse
 
 from . import scenarios
 from .analysis import analyze
+from .defect_analysis import analyze_defect
+from .defect_engine import defect_verilog_engine, simulate_defect_request
+from .defect_protocol import parse_defect_payload
+from .defect_scenarios import list_defect_scenarios, build_defect_scenario
 from .engine import find_iverilog, simulate_request, verilog_engine
 from .protocol import ProtocolError, parse_payload
 from .webui import INDEX_HTML
+from .defect_webui import DEFECT_INDEX_HTML
 
 MAX_BODY_BYTES = 8 * 1024 * 1024
 
@@ -47,6 +52,46 @@ def build_response(body: Any) -> Dict[str, Any]:
         "shift_clk": result.trace.shift_clk,
         "line_done": result.trace.line_done,
         "events": events,
+        "analysis": analysis,
+        "warnings": list(dict.fromkeys(list(norm.warnings) + list(result.warnings))),
+    }
+
+
+def build_defect_response(body: Any) -> Dict[str, Any]:
+    norm = parse_defect_payload(body)
+    result = simulate_defect_request(norm)
+    trace = result.trace
+    analysis = analyze_defect(norm, trace)
+
+    rst_col = norm.reset if norm.reset is not None else [
+        1 if i == 0 else 0 for i in range(len(norm.main_clk))
+    ]
+    return {
+        "ok": bool(analysis["ok"]),
+        "service": "defect-uart-inspection",
+        "module": "defect_uart",
+        "engine": result.engine,
+        "threshold": norm.threshold,
+        "beats": len(norm.main_clk),
+        "main_clk": norm.main_clk,
+        "backup_clk": norm.backup_clk,
+        "line_req": norm.line_req,
+        "pixels": norm.pixels,
+        "cts": norm.cts,
+        "reset": rst_col,
+        "ready": trace.ready,
+        "shift_clk": trace.shift_clk,
+        "line_done": trace.line_done,
+        "tx": trace.tx,
+        "buffer_count": trace.buffer_count,
+        "tx_bytes": list(trace.tx_bytes),
+        # Short alias for inspector clients that refer to the emitted bytes
+        # simply as "bytes"; identical to tx_bytes (complete decoded frames).
+        "bytes": list(trace.tx_bytes),
+        "tx_bytes_hex": [f"{b:02x}" for b in trace.tx_bytes],
+        "frames": trace.frames,
+        "lines": analysis["lines"],
+        "events": list(trace.events),
         "analysis": analysis,
         "warnings": list(dict.fromkeys(list(norm.warnings) + list(result.warnings))),
     }
@@ -92,6 +137,9 @@ class ReadLineHandler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             self._send_html(200, INDEX_HTML)
             return
+        if path in ("/defect", "/defect.html", "/defect-uart-page"):
+            self._send_html(200, DEFECT_INDEX_HTML)
+            return
         if path in ("/healthz", "/health"):
             exe, vvp = find_iverilog()
             self._send_json(200, {
@@ -99,6 +147,7 @@ class ReadLineHandler(BaseHTTPRequestHandler):
                 "service": "read-line-inspection",
                 "engine_pref_env": os.environ.get("READ_LINE_ENGINE", "auto"),
                 "verilog_available": bool(verilog_engine.available),
+                "defect_verilog_available": bool(defect_verilog_engine.available),
                 "iverilog": exe,
                 "vvp": vvp,
             })
@@ -122,11 +171,38 @@ class ReadLineHandler(BaseHTTPRequestHandler):
                 "read_req": sc.read_req,
             })
             return
+        if path == "/defect-examples":
+            self._send_json(200, {"scenarios": list_defect_scenarios()})
+            return
+        if path.startswith("/defect-examples/"):
+            name = path.split("/defect-examples/", 1)[1].strip("/")
+            try:
+                sc = build_defect_scenario(name)
+            except KeyError:
+                self._send_json(404, {"error": {"message": f"unknown defect scenario {name!r}",
+                                                 "status": 404}})
+                return
+            self._send_json(200, {
+                "scenario": sc.name,
+                "description": sc.description,
+                "threshold": sc.threshold,
+                "main_clk": sc.main_clk,
+                "backup_clk": sc.backup_clk,
+                "line_req": sc.line_req,
+                "pixels": sc.pixels,
+                "cts": sc.cts,
+                "meta": sc.meta,
+            })
+            return
         self._send_json(404, {"error": {"message": f"no route for GET {path}", "status": 404}})
 
     def do_POST(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
-        if path not in ("/read-line", "/read_line"):
+        if path in ("/read-line", "/read_line"):
+            builder = build_response
+        elif path in ("/defect-uart", "/defect_uart", "/defect"):
+            builder = build_defect_response
+        else:
             self._send_json(404, {"error": {"message": f"no route for POST {path}", "status": 404}})
             return
 
@@ -150,7 +226,7 @@ class ReadLineHandler(BaseHTTPRequestHandler):
             return
 
         try:
-            response = build_response(body)
+            response = builder(body)
         except ProtocolError as exc:
             self._send_json(exc.status, {"error": {"message": str(exc), "status": exc.status}})
             return
@@ -175,6 +251,8 @@ def main() -> None:
     server = create_server()
     exe, vvp = find_iverilog()
     print(f"[read-line] listening on http://{server.server_address[0]}:{server.server_address[1]}")
+    print("[read-line]   POST /read-line   (single 8-pixel line, rtl/read_line.v)")
+    print("[read-line]   POST /defect-uart (continuous scan + UART, rtl/defect_uart.v)")
     print(f"[read-line] iverilog: {exe or 'not found'}  vvp: {vvp or 'not found'}")
     print(f"[read-line] engine env READ_LINE_ENGINE="
           f"{os.environ.get('READ_LINE_ENGINE', 'auto')}")

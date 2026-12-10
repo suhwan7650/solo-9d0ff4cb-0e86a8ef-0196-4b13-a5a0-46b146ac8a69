@@ -31,14 +31,16 @@ RUN pip install --no-cache-dir -r /app/requirements.txt
 
 COPY . /app
 
-# Fail the image build if the delivered RTL/testbench does not compile when
+# Fail the image build if the delivered RTL/testbenches do not compile when
 # iverilog is present; otherwise perform a Python syntax check.
 RUN set -eux; \
     if command -v iverilog >/dev/null 2>&1; then \
         iverilog -g2012 -Wall -o /tmp/read_line_build_check.vvp \
             /app/rtl/read_line.v /app/sim/tb_read_line.v; \
+        iverilog -g2012 -Wall -o /tmp/defect_uart_build_check.vvp \
+            /app/rtl/defect_uart.v /app/sim/tb_defect_uart.v; \
     else \
-        python3 -m py_compile /app/app.py /app/service/*.py; \
+        python3 -m py_compile /app/app.py /app/service/*.py /app/tests/*.py; \
     fi
 
 EXPOSE 8000

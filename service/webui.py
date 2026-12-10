@@ -57,6 +57,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
 </style>
 </head>
 <body>
+<a href="/defect" style="position:fixed;right:18px;bottom:18px;z-index:99;background:#5aa9ff;color:#08111f;text-decoration:none;font:600 13px/1.4 -apple-system,'Segoe UI',sans-serif;padding:10px 16px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.4)">连续扫片缺陷串口台 → /defect-uart</a>
 <header>
   <h1>线阵检修台 · 读行模块仿真服务 <span class="tag">read_line.v</span></h1>
   <p>每次试读 8 个像素：提交一次读行脉冲与同一监测时钟下采到的主/备钟电平序列，服务返回模块逐拍仿真的 <code>shift_clk</code> 与 <code>line_done</code>。</p>

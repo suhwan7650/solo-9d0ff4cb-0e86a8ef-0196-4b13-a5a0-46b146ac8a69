@@ -36,6 +36,7 @@ _BACKUP_KEYS = (
 _REQ_KEYS = (
     "read_req", "read_request", "read_line", "read_pulse", "req",
     "request", "read", "readline", "read_line_pulse",
+    "line_req", "line_request", "line_request_pulse",
 )
 _RST_KEYS = ("reset", "rst", "reset_n", "rst_n")
 _ENGINE_KEYS = ("engine", "simulator", "backend")
