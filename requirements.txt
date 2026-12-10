@@ -1,0 +1,7 @@
+# The read-line service uses only the Python 3.11 standard library
+# (http.server, json, subprocess, ...).  The Verilog backend uses Icarus
+# Verilog installed in the Docker image via apt (package: iverilog).
+#
+# Development/testing also needs no third-party packages:
+#   python3 -m unittest discover -s tests -v
+#   python3 tests/verify_equiv.py

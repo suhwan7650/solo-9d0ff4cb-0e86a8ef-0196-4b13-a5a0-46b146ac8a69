@@ -1,0 +1,31 @@
+services:
+  read-line:
+    build: .
+    image: read-line-inspection:latest
+    container_name: read-line-inspection
+    ports:
+      - "${READ_LINE_PORT:-8000}:8000"
+    environment:
+      READ_LINE_HOST: "0.0.0.0"
+      READ_LINE_PORT: "8000"
+      # auto: use iverilog-Verilog backend when available, Python twin otherwise
+      READ_LINE_ENGINE: "${READ_LINE_ENGINE:-auto}"
+    healthcheck:
+      test:
+        - "CMD"
+        - "python3"
+        - "-c"
+        - "import urllib.request,sys; r=urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3); sys.exit(0 if r.status==200 else 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+
+  # Optional one-shot equivalence check: docker compose --profile verify run --rm verify
+  verify:
+    build: .
+    profiles: ["verify"]
+    command: ["python3", "tests/verify_equiv.py"]
+    environment:
+      READ_LINE_ENGINE: "verilog"

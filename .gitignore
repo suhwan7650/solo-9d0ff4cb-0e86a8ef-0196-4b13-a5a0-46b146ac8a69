@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Verilog simulation artifacts
+*.vvp
+*.vcd
+*.fst
+*.log
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Local environment overrides
+.env
